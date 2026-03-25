@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #0B0E11;
+  --bg-card: #1A1D23;
+  --bg-hover: #252830;
+  --profit: #00C076;
+  --loss: #F6465D;
+  --primary: #2962FF;
+  --primary-hover: #1E50D8;
+  --text-primary: #EAECEF;
+  --text-secondary: #848E9C;
+  --border: #2B2F36;
+  --warning: #F0B90B;
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--text-primary);
+  --color-card: var(--bg-card);
+  --color-card-hover: var(--bg-hover);
+  --color-profit: var(--profit);
+  --color-loss: var(--loss);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-muted: var(--text-secondary);
+  --color-border: var(--border);
+  --color-warning: var(--warning);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-secondary);
+}
+
+/* Custom utility classes */
+.glass-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.glass-card:hover {
+  border-color: rgba(41, 98, 255, 0.3);
+}
+
+.glow-profit {
+  box-shadow: 0 0 20px rgba(0, 192, 118, 0.15);
+}
+
+.glow-loss {
+  box-shadow: 0 0 20px rgba(246, 70, 93, 0.15);
+}
+
+.glow-primary {
+  box-shadow: 0 0 20px rgba(41, 98, 255, 0.2);
+}
+
+.gradient-border {
+  border-image: linear-gradient(135deg, var(--primary), var(--profit)) 1;
+}
+
+/* Status indicators */
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.status-dot.running {
+  background: var(--profit);
+  box-shadow: 0 0 6px var(--profit);
+}
+.status-dot.stopped {
+  background: var(--text-secondary);
+}
+.status-dot.error {
+  background: var(--loss);
+  box-shadow: 0 0 6px var(--loss);
+}
+.status-dot.paused {
+  background: var(--warning);
+}
+
+/* Animations */
+@keyframes pulse-glow {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+.animate-pulse-glow {
+  animation: pulse-glow 2s ease-in-out infinite;
+}
+
+@keyframes slide-up {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.animate-slide-up {
+  animation: slide-up 0.3s ease-out;
+}
