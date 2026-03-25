@@ -41,6 +41,9 @@ export default function BotWizard() {
         }),
       });
       const bot = await res.json();
+      // Auto-start the engine and the bot
+      await fetch('/api/engine/start', { method: 'POST' });
+      await fetch(`/api/bots/${bot.id}/start`, { method: 'POST' });
       router.push(`/bots/${bot.id}`);
     } catch (error) {
       console.error('Failed to create bot:', error);

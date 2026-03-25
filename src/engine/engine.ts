@@ -34,6 +34,10 @@ export class Engine {
   private currentPrices = new Map<string, number>();
   private fundingRates = new Map<string, number>();
 
+  // Cached positions (refreshed every tick)
+  private cachedPositions: Position[] = [];
+  private cachedBalance: number = 0;
+
   // Stores
   readonly botStore = new BotStore();
   readonly tradeStore = new TradeStore();
@@ -208,14 +212,12 @@ export class Engine {
       bot,
       getCandles: (pair) => this.candles.get(pair) ?? [],
       getPosition: (botId) => {
-        const positions = Array.from((this.venue as any).positions?.values?.() ?? []);
-        return (positions as Position[]).find((p) => p.botId === botId) ?? null;
+        return this.cachedPositions.find((p) => p.botId === botId) ?? null;
       },
       getPositions: (botId) => {
-        const positions = Array.from((this.venue as any).positions?.values?.() ?? []);
-        return (positions as Position[]).filter((p) => p.botId === botId);
+        return this.cachedPositions.filter((p) => p.botId === botId);
       },
-      getBalance: (_botId) => bot.capital,
+      getBalance: (_botId) => this.cachedBalance,
       getCurrentPrice: (pair) => this.currentPrices.get(pair) ?? null,
       getFundingRate: (pair) => this.fundingRates.get(pair) ?? null,
     };
@@ -223,6 +225,10 @@ export class Engine {
 
   private async tick(): Promise<void> {
     if (this.status !== 'running') return;
+
+    // Refresh cached positions and balance at start of tick
+    this.cachedPositions = await this.venue.getPositions();
+    this.cachedBalance = await this.venue.getBalance();
 
     for (const [botId, runner] of this.runners) {
       try {
@@ -232,28 +238,26 @@ export class Engine {
         // 2. Create orders from signals
         if (signals.length > 0) {
           const orders = runner.strategy.createOrders(signals);
-          const balance = await this.venue.getBalance();
-          const positions = await this.venue.getPositions();
 
           for (const order of orders) {
-            const result = await this.orderRouter.route(order, balance, positions);
+            const result = await this.orderRouter.route(order, this.cachedBalance, this.cachedPositions);
             if (result.success) {
               this.recordTrade(order, result, runner.bot);
+              // Refresh after trade
+              this.cachedPositions = await this.venue.getPositions();
+              this.cachedBalance = await this.venue.getBalance();
             }
           }
         }
 
         // 3. Manage existing positions (stop loss, take profit)
         const exitOrders = runner.strategy.managePositions();
-        if (exitOrders.length > 0) {
-          const balance = await this.venue.getBalance();
-          const positions = await this.venue.getPositions();
-
-          for (const order of exitOrders) {
-            const result = await this.orderRouter.route(order, balance, positions);
-            if (result.success) {
-              this.recordTrade(order, result, runner.bot);
-            }
+        for (const order of exitOrders) {
+          const result = await this.orderRouter.route(order, this.cachedBalance, this.cachedPositions);
+          if (result.success) {
+            this.recordTrade(order, result, runner.bot);
+            this.cachedPositions = await this.venue.getPositions();
+            this.cachedBalance = await this.venue.getBalance();
           }
         }
       } catch (error) {
@@ -262,10 +266,8 @@ export class Engine {
     }
 
     // Update drawdown monitor
-    const balance = await this.venue.getBalance();
-    const positions = await this.venue.getPositions();
-    const unrealizedPnl = positions.reduce((s, p) => s + p.unrealizedPnl, 0);
-    this.drawdownMonitor.update(balance + unrealizedPnl);
+    const unrealizedPnl = this.cachedPositions.reduce((s, p) => s + p.unrealizedPnl, 0);
+    this.drawdownMonitor.update(this.cachedBalance + unrealizedPnl);
   }
 
   private recordTrade(order: any, result: any, bot: BotConfig): void {

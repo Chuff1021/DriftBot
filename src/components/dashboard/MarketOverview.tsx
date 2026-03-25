@@ -1,11 +1,31 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useAppStore } from '@/lib/store';
 import { formatUsd } from '@/lib/utils';
 import { DEFAULT_PAIRS } from '@/lib/constants';
 
 export default function MarketOverview() {
-  const { prices, selectedPair, setSelectedPair } = useAppStore();
+  const { prices, selectedPair, setSelectedPair, setPrice } = useAppStore();
+
+  // Fetch prices on mount and every 5 seconds
+  useEffect(() => {
+    async function fetchPrices() {
+      try {
+        const res = await fetch('/api/market/prices');
+        const data = await res.json();
+        for (const [pair, price] of Object.entries(data)) {
+          if (typeof price === 'number') setPrice(pair, price);
+        }
+      } catch {
+        // Silently fail — SSE will also deliver prices
+      }
+    }
+
+    fetchPrices();
+    const interval = setInterval(fetchPrices, 5_000);
+    return () => clearInterval(interval);
+  }, [setPrice]);
 
   return (
     <div className="glass-card p-4">
@@ -37,7 +57,7 @@ export default function MarketOverview() {
                 </span>
               </div>
               <span className="text-sm font-mono" style={{ color: 'var(--text-primary)' }}>
-                {price ? formatUsd(price) : '—'}
+                {price ? formatUsd(price) : 'Loading...'}
               </span>
             </button>
           );

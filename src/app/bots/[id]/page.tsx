@@ -29,6 +29,8 @@ export default function BotDetailPage() {
   }, [botId]);
 
   const handleStart = async () => {
+    // Ensure engine is running first
+    await fetch('/api/engine/start', { method: 'POST' });
     await fetch(`/api/bots/${botId}/start`, { method: 'POST' });
     setBot((b) => b ? { ...b, status: 'running' } : b);
   };

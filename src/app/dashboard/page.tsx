@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect } from 'react';
+import { useAppStore } from '@/lib/store';
 import PerformanceMetrics from '@/components/dashboard/PerformanceMetrics';
 import EquityCurve from '@/components/dashboard/EquityCurve';
 import ActiveBotsPanel from '@/components/dashboard/ActiveBotsPanel';
@@ -7,6 +9,46 @@ import RecentTradesTable from '@/components/dashboard/RecentTradesTable';
 import MarketOverview from '@/components/dashboard/MarketOverview';
 
 export default function DashboardPage() {
+  const { setBots, setTrades, setEquityCurve, setEngineStatus, setMetrics } = useAppStore();
+
+  // Load initial data from APIs
+  useEffect(() => {
+    async function loadData() {
+      try {
+        const [botsRes, tradesRes, metricsRes, engineRes] = await Promise.all([
+          fetch('/api/bots'),
+          fetch('/api/trades?limit=50'),
+          fetch('/api/metrics'),
+          fetch('/api/engine/status'),
+        ]);
+
+        const bots = await botsRes.json();
+        const trades = await tradesRes.json();
+        const metrics = await metricsRes.json();
+        const engine = await engineRes.json();
+
+        if (Array.isArray(bots)) setBots(bots);
+        if (Array.isArray(trades)) setTrades(trades);
+        if (metrics.equityCurve) setEquityCurve(metrics.equityCurve);
+        if (metrics.latest) {
+          setMetrics({
+            equity: metrics.latest.equityUsd,
+            dailyPnl: metrics.latest.realizedPnl,
+            drawdownPct: metrics.latest.drawdownPct,
+          });
+        }
+        if (engine.status) setEngineStatus(engine.status);
+      } catch (err) {
+        console.error('Failed to load dashboard data:', err);
+      }
+    }
+
+    loadData();
+    // Refresh every 10 seconds
+    const interval = setInterval(loadData, 10_000);
+    return () => clearInterval(interval);
+  }, [setBots, setTrades, setEquityCurve, setEngineStatus, setMetrics]);
+
   return (
     <div className="space-y-6">
       {/* Page Title */}
